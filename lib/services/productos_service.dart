@@ -7,7 +7,7 @@ class ProductosService {
   Stream<QuerySnapshot<Map<String, dynamic>>> listar() {
     return _db
         .collection('Productos')
-        .orderBy('marca')
+        .orderBy('nombre')
         .snapshots();
   }
 
