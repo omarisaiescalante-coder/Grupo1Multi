@@ -103,7 +103,8 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
 
     bool activo = categoria?['activo'] ?? true;
 
-    await showDialog(
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final ruta = DialogRoute<void>(
       context: context,
       builder: (ctx) {
         return StatefulBuilder(
@@ -198,6 +199,9 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                             return;
                           }
 
+                          final codigoGuardado = codigo.text;
+                          final nombreGuardado = nombre.text;
+                          final descripcionGuardada = descripcion.text;
                           Navigator.pop(ctx);
 
                           await _confirmar(
@@ -207,17 +211,17 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
                             () async {
                               if (id == null) {
                                 await _service.agregarCategoria(
-                                  codigo: codigo.text,
-                                  nombre: nombre.text,
-                                  descripcion: descripcion.text,
+                                  codigo: codigoGuardado,
+                                  nombre: nombreGuardado,
+                                  descripcion: descripcionGuardada,
                                   activo: activo,
                                 );
                               } else {
                                 await _service.actualizarCategoria(
                                   id: id,
-                                  codigo: codigo.text,
-                                  nombre: nombre.text,
-                                  descripcion: descripcion.text,
+                                  codigo: codigoGuardado,
+                                  nombre: nombreGuardado,
+                                  descripcion: descripcionGuardada,
                                   activo: activo,
                                 );
                               }
@@ -233,6 +237,8 @@ class _CategoriasScreenState extends State<CategoriasScreen> {
       },
     );
 
+    await navigator.push(ruta);
+    await ruta.completed;
     codigo.dispose();
     nombre.dispose();
     descripcion.dispose();
