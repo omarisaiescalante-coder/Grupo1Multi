@@ -34,6 +34,7 @@ class Categioria {
       'descripcion': descripcion,
       'activo': activo,
       'fechaRegistro': fechaRegistro,
+      
     };
   }
 }

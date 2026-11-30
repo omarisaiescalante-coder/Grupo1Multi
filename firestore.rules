@@ -1,0 +1,38 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function accesoPractica() {
+      // Acceso temporal para la app de clase, que todavía no inicia sesión.
+      return request.time < timestamp.date(2026, 12, 7);
+    }
+
+    match /{coleccion}/{id} {
+      // Incluye los nombres que aún usan las pantallas y servicios anteriores.
+      allow read, create, update, delete: if accesoPractica() &&
+        coleccion in ['categorias', 'categoria', 'productos', 'Productos',
+        'proveedores', 'codigos_proveedores'];
+    }
+
+    match /compras/{id} {
+      allow read: if accesoPractica();
+      allow create: if accesoPractica() &&
+        request.resource.data.estado == 'confirmada';
+      // La anulación conserva la compra y sus datos originales.
+      allow update: if accesoPractica() &&
+        resource.data.estado == 'confirmada' &&
+        request.resource.data.estado == 'anulada' &&
+        request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['estado', 'fechaAnulacion', 'motivoAnulacion']);
+    }
+
+    match /detalle_compras/{id} {
+      allow read, create: if accesoPractica();
+    }
+
+    match /movimientos_inventario/{id} {
+      // Los movimientos se agregan al historial sin modificarlos ni borrarlos.
+      allow read, create: if accesoPractica();
+    }
+  }
+}

@@ -6,7 +6,7 @@ class ProductosService {
   // Listar productos
   Stream<QuerySnapshot<Map<String, dynamic>>> listar() {
     return _db
-        .collection('Productos')
+        .collection('productos')
         .orderBy('nombre')
         .snapshots();
   }
@@ -21,7 +21,7 @@ class ProductosService {
 
   // Activar o desactivar un producto
   Future<void> cambiarEstado(String id, bool activo) async {
-    final ref = _db.collection('Productos').doc(id);
+    final ref = _db.collection('productos').doc(id);
 
     await _db.runTransaction((tx) async {
       final doc = await tx.get(ref);
@@ -46,7 +46,7 @@ class ProductosService {
 
   // Eliminar un producto
   Future<void> eliminar(String id) async {
-    final ref = _db.collection('Productos').doc(id);
+    final ref = _db.collection('productos').doc(id);
 
     for (final coleccion in [
       'detalle_compras',
