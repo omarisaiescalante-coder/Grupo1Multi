@@ -1,6 +1,57 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+
 import '../services/productos_service.dart';
+import '../widgets/producto_card.dart';
+import 'producto_detalle_screen.dart';
+import 'producto_form_screen.dart';
+
+enum _Disponibilidad {
+  disponible('Disponible'),
+  bajas('Existencias bajas'),
+  agotado('Agotado'),
+  inactivo('Inactivo');
+
+  const _Disponibilidad(this.etiqueta);
+  final String etiqueta;
+}
+
+enum _Accion { editar, estado, eliminar }
+
+num _aNum(Object? valor) => valor is num ? valor : 0;
+
+/// Vista de un documento de `productos`. Lee el mapa directamente para no
+/// depender de la conversión de fechas del modelo.
+class _Item {
+  _Item(this.id, Map<String, dynamic> d)
+      : codigo = '${d['codigo'] ?? ''}',
+        nombre = '${d['nombre'] ?? ''}',
+        descripcion = '${d['descripcion'] ?? ''}',
+        categoriaId = '${d['categoriaId'] ?? ''}',
+        marca = '${d['marca'] ?? ''}',
+        precio = _aNum(d['precioVenta'] ?? d['precio']).toDouble(),
+        stock = _aNum(d['stock']).toInt(),
+        stockMinimo = _aNum(d['stockMinimo']).toInt(),
+        activo = d['activo'] != false;
+
+  final String id;
+  final String codigo;
+  final String nombre;
+  final String descripcion;
+  final String categoriaId;
+  final String marca;
+  final double precio;
+  final int stock;
+  final int stockMinimo;
+  final bool activo;
+
+  _Disponibilidad get disponibilidad {
+    if (!activo) return _Disponibilidad.inactivo;
+    if (stock <= 0) return _Disponibilidad.agotado;
+    if (stock <= stockMinimo) return _Disponibilidad.bajas;
+    return _Disponibilidad.disponible;
+  }
+}
 
 class ProductosScreen extends StatefulWidget {
   const ProductosScreen({super.key});
@@ -11,65 +62,55 @@ class ProductosScreen extends StatefulWidget {
 
 class _ProductosScreenState extends State<ProductosScreen> {
   final _service = ProductosService();
-  final _buscador = TextEditingController();
+  late final _productos = _service.listar();
+  late final _categorias = _service.categorias();
 
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _productos;
-  late final Stream<QuerySnapshot<Map<String, dynamic>>> _categorias;
-
-  String? _categoria;
-  String _estado = 'Todos';
-  bool _ocupado = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _productos = _service.listar();
-    _categorias = _service.categorias();
-  }
+  final _busqueda = TextEditingController();
+  String _texto = '';
+  String? _categoriaId;
+  bool? _activo;
+  _Disponibilidad? _disponibilidad;
+  final _enProceso = <String>{};
 
   @override
   void dispose() {
-    _buscador.dispose();
+    _busqueda.dispose();
     super.dispose();
   }
 
-  String _estadoProducto(Map<String, dynamic> p) {
-    if (p['activo'] != true) return 'Inactivo';
-
-    final stock = p['stock'] as num? ?? 0;
-    final minimo = p['stockMinimo'] as num? ?? 0;
-
-    if (stock == 0) return 'Agotado';
-    if (stock <= minimo) return 'Existencias bajas';
-
-    return 'Disponible';
-  }
-
-  Color _colorEstado(String estado) {
-    switch (estado) {
-      case 'Disponible':
-        return Colors.green;
-      case 'Existencias bajas':
-        return Colors.orange;
-      case 'Agotado':
-        return Colors.red;
-      default:
-        return Colors.grey;
+  bool _coincide(_Item p) {
+    final t = _texto.trim().toLowerCase();
+    if (t.isNotEmpty &&
+        ![p.nombre, p.codigo, p.marca]
+            .any((c) => c.toLowerCase().contains(t))) {
+      return false;
     }
+    if (_categoriaId != null && p.categoriaId != _categoriaId) return false;
+    if (_activo != null && p.activo != _activo) return false;
+    if (_disponibilidad != null && p.disponibilidad != _disponibilidad) {
+      return false;
+    }
+    return true;
   }
 
-  String _dinero(dynamic valor) {
-    return 'L ${(valor as num? ?? 0).toStringAsFixed(2)}';
+  void _limpiar() {
+    _busqueda.clear();
+    setState(() {
+      _texto = '';
+      _categoriaId = null;
+      _activo = null;
+      _disponibilidad = null;
+    });
   }
 
-  Future<void> _confirmar(
-    String mensaje,
-    Future<void> Function() accion,
-  ) async {
-    final aceptar = await showDialog<bool>(
+  Future<void> _abrir(Widget pantalla) => Navigator.of(context)
+      .push(MaterialPageRoute<void>(builder: (_) => pantalla));
+
+  Future<bool> _confirmar(String titulo, String mensaje, String accion) async {
+    final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Confirmar operación'),
+        title: Text(titulo),
         content: Text(mensaje),
         actions: [
           TextButton(
@@ -78,349 +119,381 @@ class _ProductosScreenState extends State<ProductosScreen> {
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Confirmar'),
+            child: Text(accion),
           ),
         ],
       ),
     );
+    return ok ?? false;
+  }
 
-    if (aceptar != true || !mounted || _ocupado) return;
-
-    setState(() => _ocupado = true);
-
+  // Bloquea la tarjeta mientras corre la operación para evitar doble envío.
+  Future<void> _operar(
+    String id,
+    Future<void> Function() accion,
+    String exito,
+  ) async {
+    if (!_enProceso.add(id)) return;
+    setState(() {});
+    var mensaje = exito;
     try {
       await accion();
+    } on StateError catch (e) {
+      mensaje = e.message;
+    } catch (_) {
+      mensaje = 'No se pudo completar la operación. Inténtalo de nuevo.';
+    }
+    if (!mounted) return;
+    setState(() => _enProceso.remove(id));
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(mensaje)));
+  }
 
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Operación realizada correctamente.'),
-          ),
+  Future<void> _ejecutar(_Accion accion, _Item p) async {
+    switch (accion) {
+      case _Accion.editar:
+        await _abrir(ProductoFormScreen(productoId: p.id));
+      case _Accion.estado:
+        final activar = !p.activo;
+        final ok = await _confirmar(
+          activar ? 'Activar producto' : 'Desactivar producto',
+          activar
+              ? '«${p.nombre}» volverá a estar disponible en el sistema.'
+              : '«${p.nombre}» dejará de estar disponible para nuevas operaciones.',
+          activar ? 'Activar' : 'Desactivar',
         );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('No se pudo completar: $e'),
-          ),
+        if (!ok) return;
+        await _operar(
+          p.id,
+          () => _service.cambiarEstado(p.id, activar),
+          activar ? 'Producto activado.' : 'Producto desactivado.',
         );
-      }
-    } finally {
-      if (mounted) {
-        setState(() => _ocupado = false);
-      }
+      case _Accion.eliminar:
+        final ok = await _confirmar(
+          'Eliminar producto',
+          '¿Eliminar «${p.nombre}»? Esta acción no se puede deshacer.',
+          'Eliminar',
+        );
+        if (!ok) return;
+        await _operar(
+          p.id,
+          () => _service.eliminar(p.id),
+          'Producto eliminado.',
+        );
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Gestión de productos'),
-      ),
-
+      appBar: AppBar(title: const Text('Productos')),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _ocupado
-            ? null
-            : () => Navigator.pushNamed(
-                  context,
-                  '/producto-form',
-                ),
+        onPressed: () => _abrir(const ProductoFormScreen()),
         icon: const Icon(Icons.add),
         label: const Text('Nuevo producto'),
       ),
-
       body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: _categorias,
-        builder: (context, categorias) {
-          if (categorias.hasError) {
-            return const Center(
-              child: Text('Error al cargar categorías.'),
-            );
-          }
-
-          if (!categorias.hasData) {
-            return const Center(
-              child: CircularProgressIndicator(),
-            );
-          }
-
-          final nombres = {
-            for (final c in categorias.data!.docs)
-              c.id: '${c.data()['nombre']}'
+        builder: (context, catSnap) {
+          final docs = catSnap.data?.docs;
+          final categorias = <String, Map<String, dynamic>>{
+            if (docs != null) for (final d in docs) d.id: d.data(),
           };
+          return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: _productos,
+            builder: (context, snap) {
+              if (snap.hasError) {
+                return const _Mensaje(
+                  icono: Icons.error_outline,
+                  titulo: 'No se pudieron cargar los productos',
+                  detalle: 'Revisa tu conexión e inténtalo de nuevo.',
+                );
+              }
+              if (!snap.hasData) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              final items =
+                  snap.data!.docs.map((d) => _Item(d.id, d.data())).toList();
+              final filtrados = items.where(_coincide).toList();
 
-          return Column(
-            children: [
-              if (_ocupado)
-                const LinearProgressIndicator(),
-
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-
-                    // Buscador de productos
-                    TextField(
-                      controller: _buscador,
-                      onChanged: (_) => setState(() {}),
-                      decoration: const InputDecoration(
-                        labelText: 'Buscar por nombre, código o marca',
-                        prefixIcon: Icon(Icons.search),
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    // Filtro por categoría
-                    DropdownButtonFormField<String>(
-                      value: nombres.containsKey(_categoria)
-                          ? _categoria
-                          : '',
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Categoría',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: [
-                        const DropdownMenuItem(
-                          value: '',
-                          child: Text('Todas las categorías'),
-                        ),
-                        ...nombres.entries.map(
-                          (c) => DropdownMenuItem(
-                            value: c.key,
-                            child: Text(c.value),
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 900),
+                  child: Column(
+                    children: [
+                      _filtros(categorias),
+                      if (items.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '${filtrados.length} de ${items.length} productos',
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
                           ),
                         ),
-                      ],
-                      onChanged: (v) {
-                        setState(() {
-                          _categoria = v == '' ? null : v;
-                        });
+                      Expanded(child: _lista(items, filtrados, categorias)),
+                    ],
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _filtros(Map<String, Map<String, dynamic>> categorias) {
+    final activos =
+        [_categoriaId, _activo, _disponibilidad].where((f) => f != null).length;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+      child: Column(
+        children: [
+          TextField(
+            controller: _busqueda,
+            decoration: InputDecoration(
+              prefixIcon: const Icon(Icons.search),
+              hintText: 'Buscar por nombre, código o marca',
+              border: const OutlineInputBorder(),
+              suffixIcon: _texto.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Borrar búsqueda',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _busqueda.clear();
+                        setState(() => _texto = '');
                       },
                     ),
-
-                    const SizedBox(height: 12),
-
-                    // Filtro por estado
-                    DropdownButtonFormField<String>(
-                      value: _estado,
-                      isExpanded: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Estado',
-                        border: OutlineInputBorder(),
+            ),
+            onChanged: (v) => setState(() => _texto = v),
+          ),
+          ExpansionTile(
+            title: Text(activos == 0 ? 'Filtros' : 'Filtros ($activos)'),
+            leading: const Icon(Icons.filter_list),
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            shape: const Border(),
+            collapsedShape: const Border(),
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Wrap(
+                  spacing: 12,
+                  runSpacing: 12,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _filtro<String>(
+                      'Categoría',
+                      categorias.containsKey(_categoriaId)
+                          ? _categoriaId
+                          : null,
+                      {
+                        for (final e in categorias.entries)
+                          e.key: '${e.value['nombre'] ?? 'Sin nombre'}'
+                              '${e.value['activo'] == false ? ' (inactiva)' : ''}',
+                      },
+                      (v) => setState(() => _categoriaId = v),
+                    ),
+                    _filtro<bool>(
+                      'Estado',
+                      _activo,
+                      const {true: 'Activos', false: 'Inactivos'},
+                      (v) => setState(() => _activo = v),
+                    ),
+                    _filtro<_Disponibilidad>(
+                      'Disponibilidad',
+                      _disponibilidad,
+                      {for (final d in _Disponibilidad.values) d: d.etiqueta},
+                      (v) => setState(() => _disponibilidad = v),
+                    ),
+                    if (activos > 0)
+                      TextButton.icon(
+                        onPressed: _limpiar,
+                        icon: const Icon(Icons.filter_alt_off),
+                        label: const Text('Limpiar filtros'),
                       ),
-                      items: [
-                        'Todos',
-                        'Disponible',
-                        'Existencias bajas',
-                        'Agotado',
-                        'Inactivo',
-                        'Activo',
-                      ].map(
-                        (e) => DropdownMenuItem(
-                          value: e,
-                          child: Text(e),
-                        ),
-                      ).toList(),
-                      onChanged: (v) {
-                        setState(() {
-                          _estado = v ?? 'Todos';
-                        });
-                      },
-                    ),
                   ],
                 ),
               ),
-
-              // Listado de productos
-              Expanded(
-                child: StreamBuilder<
-                    QuerySnapshot<Map<String, dynamic>>>(
-                  stream: _productos,
-                  builder: (context, snapshot) {
-                    if (snapshot.hasError) {
-                      return const Center(
-                        child: Text('Error al cargar productos.'),
-                      );
-                    }
-
-                    if (!snapshot.hasData) {
-                      return const Center(
-                        child: CircularProgressIndicator(),
-                      );
-                    }
-
-                    final texto = _buscador.text
-                        .trim()
-                        .toLowerCase();
-
-                    final docs = snapshot.data!.docs.where((doc) {
-                      final p = doc.data();
-
-                      final coincide = [
-                        'nombre',
-                        'codigo',
-                        'marca'
-                      ].any(
-                        (k) => '${p[k] ?? ''}'
-                            .toLowerCase()
-                            .contains(texto),
-                      );
-
-                      final categoria =
-                          _categoria == null ||
-                          !nombres.containsKey(_categoria) ||
-                          p['categoriaId'] == _categoria;
-
-                      final estado =
-                          _estado == 'Todos' ||
-                          (_estado == 'Activo' &&
-                              p['activo'] == true) ||
-                          _estadoProducto(p) == _estado;
-
-                      return coincide && categoria && estado;
-                    }).toList();
-
-                    if (docs.isEmpty) {
-                      return const Center(
-                        child: Text('No se encontraron productos.'),
-                      );
-                    }
-
-                    return ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(
-                        16, 0, 16, 90,
-                      ),
-                      itemCount: docs.length,
-                      itemBuilder: (context, i) {
-                        final doc = docs[i];
-                        final p = doc.data();
-                        final estado = _estadoProducto(p);
-                        final color = _colorEstado(estado);
-
-                        return Card(
-                          child: ListTile(
-                            leading: const Icon(
-                              Icons.inventory_2_outlined,
-                            ),
-
-                            title: Text(
-                              '${p['nombre'] ?? 'Sin nombre'}',
-                            ),
-
-                            subtitle: Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
-                              children: [
-                                Text('${p['codigo']} · ${p['marca']}'),
-
-                                Text(
-                                  nombres[p['categoriaId']] ??
-                                      'Sin categoría',
-                                ),
-
-                                Text(
-                                  'Precio: ${_dinero(p['precioVenta'])}',
-                                ),
-
-                                Text(
-                                  'Costo: ${_dinero(p['costoPromedio'])}',
-                                ),
-
-                                Text(
-                                  'Stock: ${p['stock']} | '
-                                  'Mínimo: ${p['stockMinimo']}',
-                                ),
-
-                                Text(
-                                  estado,
-                                  style: TextStyle(
-                                    color: color,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-
-                            onTap: () => Navigator.pushNamed(
-                              context,
-                              '/producto-detalle',
-                              arguments: doc.id,
-                            ),
-
-                            trailing: PopupMenuButton<String>(
-                              enabled: !_ocupado,
-
-                              onSelected: (op) async {
-                                if (op == 'editar') {
-                                  Navigator.pushNamed(
-                                    context,
-                                    '/producto-form',
-                                    arguments: doc.id,
-                                  );
-                                } else if (op == 'eliminar') {
-                                  await _confirmar(
-                                    '¿Eliminar este producto?',
-                                    () => _service.eliminar(doc.id),
-                                  );
-                                } else if (op == 'estado') {
-                                  final activo = p['activo'] != true;
-
-                                  await _confirmar(
-                                    activo
-                                        ? '¿Activar producto?'
-                                        : '¿Desactivar producto?',
-                                    () => _service.cambiarEstado(
-                                      doc.id,
-                                      activo,
-                                    ),
-                                  );
-                                } else {
-                                  Navigator.pushNamed(
-                                    context,
-                                    '/producto-detalle',
-                                    arguments: doc.id,
-                                  );
-                                }
-                              },
-
-                              itemBuilder: (_) => [
-                                const PopupMenuItem(
-                                  value: 'detalle',
-                                  child: Text('Ver detalle'),
-                                ),
-                                const PopupMenuItem(
-                                  value: 'editar',
-                                  child: Text('Editar'),
-                                ),
-                                PopupMenuItem(
-                                  value: 'estado',
-                                  child: Text(
-                                    p['activo'] == true
-                                        ? 'Desactivar'
-                                        : 'Activar',
-                                  ),
-                                ),
-                                const PopupMenuItem(
-                                  value: 'eliminar',
-                                  child: Text('Eliminar'),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
-              ),
             ],
-          );
-        },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filtro<T>(
+    String etiqueta,
+    T? valor,
+    Map<T, String> opciones,
+    ValueChanged<T?> alCambiar,
+  ) {
+    return SizedBox(
+      width: 260,
+      child: DropdownButtonFormField<T?>(
+        isExpanded: true,
+       initialValue: valor,
+        decoration: InputDecoration(
+          labelText: etiqueta,
+          border: const OutlineInputBorder(),
+          isDense: true,
+        ),
+        items: [
+          DropdownMenuItem<T?>(value: null, child: const Text('Todos')),
+          for (final e in opciones.entries)
+            DropdownMenuItem<T?>(
+              value: e.key,
+              child: Text(e.value, overflow: TextOverflow.ellipsis),
+            ),
+        ],
+        onChanged: alCambiar,
+      ),
+    );
+  }
+
+  Widget _lista(
+    List<_Item> items,
+    List<_Item> filtrados,
+    Map<String, Map<String, dynamic>> categorias,
+  ) {
+    if (items.isEmpty) {
+      return const _Mensaje(
+        icono: Icons.inventory_2_outlined,
+        titulo: 'Aún no hay productos',
+        detalle: 'Registra el primero con el botón «Nuevo producto».',
+      );
+    }
+    if (filtrados.isEmpty) {
+      return _Mensaje(
+        icono: Icons.search_off,
+        titulo: 'Sin resultados',
+        detalle: 'Ningún producto coincide con la búsqueda o los filtros.',
+        accion: TextButton(
+          onPressed: _limpiar,
+          child: const Text('Limpiar filtros'),
+        ),
+      );
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 88),
+      itemCount: filtrados.length,
+      itemBuilder: (_, i) => _tarjeta(filtrados[i], categorias),
+    );
+  }
+
+  Widget _tarjeta(_Item p, Map<String, Map<String, dynamic>> categorias) {
+    final enProceso = _enProceso.contains(p.id);
+    final categoria = '${categorias[p.categoriaId]?['nombre'] ?? 'Sin categoría'}';
+    final detalle = [
+      '${p.codigo} · ${p.marca} · $categoria',
+      if (p.descripcion.isNotEmpty) p.descripcion,
+    ].join('\n');
+
+    return Stack(
+      children: [
+        Opacity(
+          opacity: p.activo ? 1 : 0.7,
+          child: ProductoCard(
+            id: p.id,
+            nombre: p.nombre,
+            descripcion: detalle,
+            precio: p.precio,
+            stock: p.stock,
+            stockMinimo: p.stockMinimo,
+            activo: p.activo,
+            onTap: enProceso
+                ? null
+                : () => _abrir(ProductoDetalleScreen(productoId: p.id)),
+          ),
+        ),
+        Positioned(
+          right: 4,
+          bottom: 16,
+          child: enProceso
+              ? const Padding(
+                  padding: EdgeInsets.all(12),
+                  child: SizedBox(
+                    width: 24,
+                    height: 24,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                )
+              : PopupMenuButton<_Accion>(
+                  tooltip: 'Acciones',
+                  onSelected: (a) => _ejecutar(a, p),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(
+                      value: _Accion.editar,
+                      child: ListTile(
+                        leading: Icon(Icons.edit_outlined),
+                        title: Text('Editar'),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: _Accion.estado,
+                      child: ListTile(
+                        leading: Icon(
+                          p.activo
+                              ? Icons.toggle_off_outlined
+                              : Icons.toggle_on_outlined,
+                        ),
+                        title: Text(p.activo ? 'Desactivar' : 'Activar'),
+                      ),
+                    ),
+                    const PopupMenuItem(
+                      value: _Accion.eliminar,
+                      child: ListTile(
+                        leading: Icon(Icons.delete_outline),
+                        title: Text('Eliminar'),
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Mensaje extends StatelessWidget {
+  const _Mensaje({
+    required this.icono,
+    required this.titulo,
+    required this.detalle,
+    this.accion,
+  });
+
+  final IconData icono;
+  final String titulo;
+  final String detalle;
+  final Widget? accion;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icono, size: 56, color: tema.colorScheme.outline),
+            const SizedBox(height: 12),
+            Text(titulo,
+                style: tema.textTheme.titleMedium, textAlign: TextAlign.center),
+            const SizedBox(height: 4),
+            Text(detalle,
+                style: tema.textTheme.bodyMedium, textAlign: TextAlign.center),
+            if (accion != null) ...[const SizedBox(height: 8), accion!],
+          ],
+        ),
       ),
     );
   }
