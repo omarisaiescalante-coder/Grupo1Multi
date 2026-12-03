@@ -17,7 +17,7 @@ class ReportesService {
     final fin = hasta ?? DateTime(hoy.year, hoy.month + 1, 0);
     final consultas = <_Consulta>[
       _db.collection('productos'),
-      _db.collection('categorias').where('activo', isEqualTo: true),
+      _db.collection('categoria').where('activo', isEqualTo: true),
       _db.collection('proveedores').where('activo', isEqualTo: true),
       _porFecha(_db.collection('compras'), 'fechaCompra', inicio, fin),
     ];
@@ -55,7 +55,7 @@ class ReportesService {
   Future<List<_Fila>> inventarioGeneral() async {
     final datos = await Future.wait([
       _leer(_db.collection('productos').orderBy('nombre')),
-      _leer(_db.collection('categorias')),
+      _leer(_db.collection('categoria')),
     ]);
     final categorias = {for (final fila in datos[1]) fila['id']: fila['nombre']};
     return [
@@ -71,7 +71,7 @@ class ReportesService {
   Future<List<_Fila>> inventarioPorCategoria() async {
     final datos = await Future.wait([
       _leer(_db.collection('productos')),
-      _leer(_db.collection('categorias').orderBy('nombre')),
+      _leer(_db.collection('categoria').orderBy('nombre')),
     ]);
     final grupos = <Object?, List<_Fila>>{};
     for (final producto in datos[0]) {
