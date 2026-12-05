@@ -259,7 +259,7 @@ class ComprasService {
         tx.set(movRef, {
           'productoId': plan['productoId'],
           'tipo': 'entrada_compra',
-          'fecha': fechaCompraTs,
+          'fecha': FieldValue.serverTimestamp(),  
           'cantidad': plan['cantidad'],
           'variacionStock': plan['cantidad'],
           'stockAnterior': plan['stockAnterior'],

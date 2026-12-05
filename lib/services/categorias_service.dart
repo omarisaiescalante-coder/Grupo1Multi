@@ -108,7 +108,7 @@ class CategoriaService {
   // Contar productos asociados
   Future<int> contarProductos(String categoriaId) async {
     final resultado = await _db
-        .collection('Productos')
+        .collection('productos')
         .where('categoriaId', isEqualTo: categoriaId)
         .count()
         .get();
