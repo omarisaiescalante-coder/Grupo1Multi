@@ -174,7 +174,7 @@ class _ComprasScreenState extends State<ComprasScreen> {
             title: Text(activos == 0 ? 'Filtros' : 'Filtros ($activos)'),
             leading: const Icon(Icons.filter_list),
             tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 8),
+            childrenPadding: const EdgeInsets.only(top:8,bottom: 8),
             shape: const Border(),
             collapsedShape: const Border(),
             children: [

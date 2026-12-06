@@ -157,7 +157,7 @@ class _MovimientosScreenState extends State<MovimientosScreen> {
         leading: const Icon(Icons.filter_list),
         initiallyExpanded: widget.productoId == null,
         tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 8),
+        childrenPadding: const EdgeInsets.only(top:8,bottom: 8),
         shape: const Border(),
         collapsedShape: const Border(),
         children: [
