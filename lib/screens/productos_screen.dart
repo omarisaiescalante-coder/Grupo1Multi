@@ -24,15 +24,15 @@ num _aNum(Object? valor) => valor is num ? valor : 0;
 /// depender de la conversión de fechas del modelo.
 class _Item {
   _Item(this.id, Map<String, dynamic> d)
-      : codigo = '${d['codigo'] ?? ''}',
-        nombre = '${d['nombre'] ?? ''}',
-        descripcion = '${d['descripcion'] ?? ''}',
-        categoriaId = '${d['categoriaId'] ?? ''}',
-        marca = '${d['marca'] ?? ''}',
-        precio = _aNum(d['precioVenta'] ?? d['precio']).toDouble(),
-        stock = _aNum(d['stock']).toInt(),
-        stockMinimo = _aNum(d['stockMinimo']).toInt(),
-        activo = d['activo'] != false;
+    : codigo = '${d['codigo'] ?? ''}',
+      nombre = '${d['nombre'] ?? ''}',
+      descripcion = '${d['descripcion'] ?? ''}',
+      categoriaId = '${d['categoriaId'] ?? ''}',
+      marca = '${d['marca'] ?? ''}',
+      precio = _aNum(d['precioVenta'] ?? d['precio']).toDouble(),
+      stock = _aNum(d['stock']).toInt(),
+      stockMinimo = _aNum(d['stockMinimo']).toInt(),
+      activo = d['activo'] != false;
 
   final String id;
   final String codigo;
@@ -81,8 +81,11 @@ class _ProductosScreenState extends State<ProductosScreen> {
   bool _coincide(_Item p) {
     final t = _texto.trim().toLowerCase();
     if (t.isNotEmpty &&
-        ![p.nombre, p.codigo, p.marca]
-            .any((c) => c.toLowerCase().contains(t))) {
+        ![
+          p.nombre,
+          p.codigo,
+          p.marca,
+        ].any((c) => c.toLowerCase().contains(t))) {
       return false;
     }
     if (_categoriaId != null && p.categoriaId != _categoriaId) return false;
@@ -103,8 +106,9 @@ class _ProductosScreenState extends State<ProductosScreen> {
     });
   }
 
-  Future<void> _abrir(Widget pantalla) => Navigator.of(context)
-      .push(MaterialPageRoute<void>(builder: (_) => pantalla));
+  Future<void> _abrir(Widget pantalla) =>
+      Navigator.of(context)
+          .push(MaterialPageRoute<void>(builder: (_) => pantalla));
 
   Future<bool> _confirmar(String titulo, String mensaje, String accion) async {
     final ok = await showDialog<bool>(
@@ -198,7 +202,8 @@ class _ProductosScreenState extends State<ProductosScreen> {
         builder: (context, catSnap) {
           final docs = catSnap.data?.docs;
           final categorias = <String, Map<String, dynamic>>{
-            if (docs != null) for (final d in docs) d.id: d.data(),
+            if (docs != null)
+              for (final d in docs) d.id: d.data(),
           };
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: _productos,
@@ -213,8 +218,9 @@ class _ProductosScreenState extends State<ProductosScreen> {
               if (!snap.hasData) {
                 return const Center(child: CircularProgressIndicator());
               }
-              final items =
-                  snap.data!.docs.map((d) => _Item(d.id, d.data())).toList();
+              final items = snap.data!.docs
+                  .map((d) => _Item(d.id, d.data()))
+                  .toList();
               final filtrados = items.where(_coincide).toList();
 
               return Align(
@@ -248,8 +254,11 @@ class _ProductosScreenState extends State<ProductosScreen> {
   }
 
   Widget _filtros(Map<String, Map<String, dynamic>> categorias) {
-    final activos =
-        [_categoriaId, _activo, _disponibilidad].where((f) => f != null).length;
+    final activos = [
+      _categoriaId,
+      _activo,
+      _disponibilidad,
+    ].where((f) => f != null).length;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -278,7 +287,7 @@ class _ProductosScreenState extends State<ProductosScreen> {
             title: Text(activos == 0 ? 'Filtros' : 'Filtros ($activos)'),
             leading: const Icon(Icons.filter_list),
             tilePadding: EdgeInsets.zero,
-            childrenPadding: const EdgeInsets.only(bottom: 8),
+            childrenPadding: const EdgeInsets.only(top: 8, bottom: 8),
             shape: const Border(),
             collapsedShape: const Border(),
             children: [
@@ -296,17 +305,16 @@ class _ProductosScreenState extends State<ProductosScreen> {
                           : null,
                       {
                         for (final e in categorias.entries)
-                          e.key: '${e.value['nombre'] ?? 'Sin nombre'}'
+                          e.key:
+                              '${e.value['nombre'] ?? 'Sin nombre'}'
                               '${e.value['activo'] == false ? ' (inactiva)' : ''}',
                       },
                       (v) => setState(() => _categoriaId = v),
                     ),
-                    _filtro<bool>(
-                      'Estado',
-                      _activo,
-                      const {true: 'Activos', false: 'Inactivos'},
-                      (v) => setState(() => _activo = v),
-                    ),
+                    _filtro<bool>('Estado', _activo, const {
+                      true: 'Activos',
+                      false: 'Inactivos',
+                    }, (v) => setState(() => _activo = v)),
                     _filtro<_Disponibilidad>(
                       'Disponibilidad',
                       _disponibilidad,
@@ -339,7 +347,7 @@ class _ProductosScreenState extends State<ProductosScreen> {
       width: 260,
       child: DropdownButtonFormField<T?>(
         isExpanded: true,
-       initialValue: valor,
+        initialValue: valor,
         decoration: InputDecoration(
           labelText: etiqueta,
           border: const OutlineInputBorder(),
@@ -390,7 +398,8 @@ class _ProductosScreenState extends State<ProductosScreen> {
 
   Widget _tarjeta(_Item p, Map<String, Map<String, dynamic>> categorias) {
     final enProceso = _enProceso.contains(p.id);
-    final categoria = '${categorias[p.categoriaId]?['nombre'] ?? 'Sin categoría'}';
+    final categoria =
+        '${categorias[p.categoriaId]?['nombre'] ?? 'Sin categoría'}';
     final detalle = [
       '${p.codigo} · ${p.marca} · $categoria',
       if (p.descripcion.isNotEmpty) p.descripcion,
@@ -486,11 +495,17 @@ class _Mensaje extends StatelessWidget {
           children: [
             Icon(icono, size: 56, color: tema.colorScheme.outline),
             const SizedBox(height: 12),
-            Text(titulo,
-                style: tema.textTheme.titleMedium, textAlign: TextAlign.center),
+            Text(
+              titulo,
+              style: tema.textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 4),
-            Text(detalle,
-                style: tema.textTheme.bodyMedium, textAlign: TextAlign.center),
+            Text(
+              detalle,
+              style: tema.textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
             if (accion != null) ...[const SizedBox(height: 8), accion!],
           ],
         ),
