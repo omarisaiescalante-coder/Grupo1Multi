@@ -7,7 +7,7 @@ Aplicación para una empresa comercial ficticia que administra su catálogo de p
 ## Integrantes
 
 1.Alex Eduardo Martinez 
-2.Pamela
+2.Pamela Nicolle Jimenez
 3.Omar Isai Escalante 
 ## Plataforma y tecnologías
 
