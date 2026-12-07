@@ -103,4 +103,18 @@ El archivo [firebase.json](firebase.json) referencia las [reglas](firestore.rule
 
 ## Capturas de pantalla
 
-<!-- Agregar capturas propias del Dashboard, el registro de compra, el Kardex y los reportes antes de entregar. -->
+### Dashboard
+
+![Dashboard con indicadores y alertas de inventario](docs/capturas/dashboard.png)
+
+### Registro de compra
+
+![Formulario para registrar una compra](docs/capturas/nueva-compra.png)
+
+### Kardex
+
+![Historial de movimientos con filtros por producto, tipo y periodo](docs/capturas/kardex.png)
+
+### Reportes
+
+![Reporte de inventario general con existencias y valor por producto](docs/capturas/reportes.png)
