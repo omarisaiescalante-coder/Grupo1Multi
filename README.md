@@ -9,6 +9,7 @@ Aplicación para una empresa comercial ficticia que administra su catálogo de p
 1.Alex Eduardo Martinez 
 2.Pamela Nicolle Jimenez
 3.Omar Isai Escalante 
+
 ## Plataforma y tecnologías
 
 Las instrucciones de ejecución de este README usan **Flutter Web en Chrome**. El proyecto utiliza Flutter, Dart, Firebase Core y Cloud Firestore. Consulta [pubspec.yaml](pubspec.yaml) para ver las dependencias.
