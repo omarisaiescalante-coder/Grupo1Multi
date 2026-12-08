@@ -4,7 +4,7 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function accesoPractica() {
       // Acceso temporal para la app de clase, que todavía no inicia sesión.
-      return request.time < timestamp.date(2026, 12, 7);
+      return request.time < timestamp.date(2026, 12, 10);
     }
 
     match /{coleccion}/{id} {
