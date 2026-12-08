@@ -68,7 +68,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Dashboard')),
+      appBar: AppBar(title: const Text('DIPRODI')),
       drawer: _menu(),
       body: StreamBuilder<_Fila>(
         stream: _stream,
@@ -251,7 +251,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
             ListTile(
               leading: const Icon(Icons.dashboard_outlined),
-              title: const Text('Dashboard'),
+              title: const Text('Menu'),
               selected: true,
               onTap: () => Navigator.of(context).pop(),
             ),

@@ -162,18 +162,39 @@ class ReportesService {
     required DateTime desde,
     required DateTime hasta,
   }) async {
+    final inicio = Timestamp.fromDate(_inicioDelDia(desde));
+    final ultimo = _inicioDelDia(hasta);
+    if (Timestamp.fromDate(ultimo).compareTo(inicio) < 0) {
+      throw ArgumentError('La fecha final debe ser igual o posterior a la inicial.');
+    }
+    final fin = Timestamp.fromDate(DateTime(ultimo.year, ultimo.month, ultimo.day + 1));
     final movimientos = _db.collection('movimientos_inventario')
         .where('productoId', isEqualTo: productoId);
-    final periodo = _porFecha(movimientos, 'fecha', desde, hasta).orderBy('fecha');
     final producto = await _db.collection('productos').doc(productoId).get();
     if (!producto.exists) throw StateError('El producto no existe.');
-    final filas = await _leer(periodo);
-    final anteriores = await _leer(movimientos
-        .where('fecha', isLessThan: Timestamp.fromDate(_inicioDelDia(desde)))
-        .orderBy('fecha', descending: true)
-        .limit(1));
+
+    final historial = (await _leer(movimientos))
+        .where((fila) => fila['fecha'] is Timestamp)
+        .toList();
+    historial.sort((a, b) {
+      final orden = (a['fecha'] as Timestamp).compareTo(b['fecha'] as Timestamp);
+      if (orden != 0) return orden;
+      return (a['id'] as String).compareTo(b['id'] as String);
+    });
+
+    final filas = <_Fila>[];
+    _Fila? anterior;
+    for (final fila in historial) {
+      final fecha = fila['fecha'] as Timestamp;
+      if (fecha.compareTo(fin) >= 0) break;
+      if (fecha.compareTo(inicio) < 0) {
+        anterior = fila;
+      } else {
+        filas.add(fila);
+      }
+    }
     final saldoInicial = filas.firstOrNull?['stockAnterior'] ??
-        anteriores.firstOrNull?['stockPosterior'] ?? 0;
+        anterior?['stockPosterior'] ?? 0;
     return {
       'producto': _fila(producto),
       'desde': desde,
