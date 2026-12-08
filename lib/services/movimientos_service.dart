@@ -44,8 +44,25 @@ class MovimientosService {
     return _db
         .collection(_colMovimientos)
         .where('productoId', isEqualTo: productoId.trim())
-        .orderBy('fecha', descending: true)
         .snapshots()
-        .map((snap) => snap.docs.map(_mapearMovimiento).toList());
+        .map((snap) {
+          final movimientos = snap.docs
+              .where((doc) => doc.data().containsKey('fecha'))
+              .map(_mapearMovimiento)
+              .toList();
+          movimientos.sort((a, b) {
+            final fechaA = a['fecha'];
+            final fechaB = b['fecha'];
+            if (fechaA is Timestamp && fechaB is Timestamp) {
+              final orden = fechaB.compareTo(fechaA);
+              if (orden != 0) return orden;
+            } else {
+              if (fechaA is Timestamp) return -1;
+              if (fechaB is Timestamp) return 1;
+            }
+            return (b['id'] as String).compareTo(a['id'] as String);
+          });
+          return movimientos;
+        });
   }
 }

@@ -401,10 +401,20 @@ class _ProductoDetalleScreenState extends State<ProductoDetalleScreen> {
       stream: _movimientos,
       builder: (context, snap) {
         if (snap.hasError) {
-          return const _Mensaje(
+          final error = snap.error;
+          debugPrint('Error al cargar movimientos: $error');
+          final detalle = switch (error) {
+            FirebaseException(code: 'permission-denied') =>
+              'Firestore denegó el permiso para leer los movimientos.',
+            FirebaseException(code: 'unavailable') =>
+              'Firestore no está disponible. Inténtalo de nuevo.',
+            FirebaseException(:final code) => 'Error de Firestore ($code).',
+            _ => 'No se pudo procesar el historial de movimientos.',
+          };
+          return _Mensaje(
             icono: Icons.error_outline,
             titulo: 'No se pudieron cargar los movimientos',
-            detalle: 'Revisa tu conexión e inténtalo de nuevo.',
+            detalle: detalle,
           );
         }
         if (!snap.hasData)
