@@ -11,7 +11,7 @@ service cloud.firestore {
       // Incluye los nombres que aún usan las pantallas y servicios anteriores.
       allow read, create, update, delete: if accesoPractica() &&
         coleccion in ['categorias', 'categoria', 'productos', 'Productos',
-        'proveedores', 'codigos_proveedores'];
+        'proveedores'];
     }
 
     // La compra se registra como confirmada y solo puede pasar a anulada.

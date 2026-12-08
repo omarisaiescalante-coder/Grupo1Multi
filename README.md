@@ -38,7 +38,7 @@ Las instrucciones de ejecución de este README usan **Flutter Web en Chrome**. E
 | `detalle_compras` | `compraId`, `productoId`, `codigoProducto`, `nombreProducto`, `cantidad`, `costoUnitario`, `subtotal`, `stockAnterior`, `stockPosterior`, `costoPromedioAnterior`, `costoPromedioPosterior` y `movimientoId`. |
 | `movimientos_inventario` | `productoId`, `tipo`, `cantidad`, `variacionStock`, saldos y costos anteriores y posteriores, `compraId`, `detalleCompraId`, `movimientoOrigenId`, `motivo` y `fecha`. |
 
-La colección auxiliar `codigos_proveedores` permite reservar códigos de proveedores.
+El servicio valida los códigos de proveedor mediante una consulta a `proveedores` antes de crear o editar un registro.
 
 ```mermaid
 erDiagram

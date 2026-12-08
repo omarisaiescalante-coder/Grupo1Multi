@@ -38,52 +38,29 @@ class ProveedoresService {
     return documento.exists ? _fila(documento) : null;
   }
 
-  // Firebase genera el ID. Un documento auxiliar reserva el código comercial.
+  // Firebase genera el ID y el código comercial se valida en proveedores.
   Future<String> crear(Map<String, dynamic> datos) async {
     final campos = _validar(datos);
     final proveedor = _proveedores.doc();
     final codigo = campos['codigo'] as String;
-    final reserva = _reserva(codigo);
     await _verificarCodigoExistente(codigo, proveedor.id);
-    // Guarda el proveedor y reserva el código juntos para evitar reservas duplicadas.
-    await _db.runTransaction((transaccion) async {
-      if ((await transaccion.get(reserva)).exists) {
-        throw StateError('El código del proveedor ya está registrado.');
-      }
-      transaccion.set(reserva, {'proveedorId': proveedor.id});
-      transaccion.set(proveedor, {
-        ...campos,
-        'activo': true,
-        'fechaRegistro': FieldValue.serverTimestamp(),
-      });
+    await proveedor.set({
+      ...campos,
+      'activo': true,
+      'fechaRegistro': FieldValue.serverTimestamp(),
     });
     return proveedor.id;
   }
 
-  // Al cambiar el código, libera el anterior y reserva el nuevo en la misma
-  // transacción. El ID del proveedor y sus referencias siguen siendo iguales.
+  // La edición conserva el ID que utilizan sus compras asociadas.
   Future<void> actualizar(String id, Map<String, dynamic> datos) async {
     final campos = _validar(datos);
     final codigo = campos['codigo'] as String;
     final proveedor = _proveedores.doc(id);
-    final nueva = _reserva(codigo);
     await _verificarCodigoExistente(codigo, id);
     await _db.runTransaction((transaccion) async {
       final actual = await transaccion.get(proveedor);
       if (!actual.exists) throw StateError('El proveedor no existe.');
-      final anterior = _reserva(actual.data()!['codigo'] as String);
-      final registroNuevo = await transaccion.get(nueva);
-      final registroAnterior = anterior.id == nueva.id
-          ? registroNuevo
-          : await transaccion.get(anterior);
-      if (registroNuevo.exists && registroNuevo.data()!['proveedorId'] != id) {
-        throw StateError('El código del proveedor ya está registrado.');
-      }
-      if (anterior.id != nueva.id &&
-          registroAnterior.data()?['proveedorId'] == id) {
-        transaccion.delete(anterior);
-      }
-      transaccion.set(nueva, {'proveedorId': id});
       transaccion.update(proveedor, campos);
     });
   }
@@ -101,15 +78,7 @@ class ProveedoresService {
     if (compras.docs.isNotEmpty) {
       throw StateError('El proveedor tiene compras asociadas.');
     }
-    final proveedor = _proveedores.doc(id);
-    await _db.runTransaction((transaccion) async {
-      final actual = await transaccion.get(proveedor);
-      if (!actual.exists) return;
-      final reserva = _reserva(actual.data()!['codigo'] as String);
-      final registro = await transaccion.get(reserva);
-      if (registro.data()?['proveedorId'] == id) transaccion.delete(reserva);
-      transaccion.delete(proveedor);
-    });
+    await _proveedores.doc(id).delete();
   }
 
   // Incluye compras confirmadas y anuladas para conservar el historial.
@@ -128,19 +97,16 @@ class ProveedoresService {
   Query<Map<String, dynamic>> _compras(String id) =>
       _db.collection('compras').where('proveedorId', isEqualTo: id);
 
-  DocumentReference<Map<String, dynamic>> _reserva(String codigo) {
-    final clave = base64Url.encode(utf8.encode(codigo.trim().toUpperCase()));
-    return _db.collection('codigos_proveedores').doc(clave);
-  }
-
-  // También detecta proveedores guardados antes de usar las reservas.
+  // Normaliza también los códigos de proveedores registrados anteriormente.
   Future<void> _verificarCodigoExistente(String codigo, String id) async {
     final snapshot = await _proveedores.get(
       const GetOptions(source: Source.server),
     );
     if (snapshot.docs.any((doc) {
-      final existente = doc.data()['codigo'] as String;
-      return doc.id != id && existente.trim().toUpperCase() == codigo;
+      final existente = doc.data()['codigo'];
+      return doc.id != id &&
+          existente is String &&
+          existente.trim().toUpperCase() == codigo;
     })) {
       throw StateError('El código del proveedor ya está registrado.');
     }
