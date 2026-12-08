@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 typedef _Fila = Map<String, dynamic>;
 typedef _Consulta = Query<_Fila>;
 
+/// Lee las colecciones de Firestore y reúne los datos para el panel y los reportes.
 class ReportesService {
   final FirebaseFirestore _db;
 
@@ -173,6 +174,7 @@ class ReportesService {
     final producto = await _db.collection('productos').doc(productoId).get();
     if (!producto.exists) throw StateError('El producto no existe.');
 
+    // Firestore filtra por producto. Dart aplica el rango y el orden por fecha.
     final historial = (await _leer(movimientos))
         .where((fila) => fila['fecha'] is Timestamp)
         .toList();

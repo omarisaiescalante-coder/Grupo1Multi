@@ -1,3 +1,4 @@
+/// Datos comerciales y de inventario de un producto. categoriaId enlaza su categoría.
 class Productos {
   final String id;
   final String codigo;

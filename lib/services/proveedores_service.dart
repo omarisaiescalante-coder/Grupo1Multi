@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Administra proveedores, sus códigos comerciales y su consulta de compras.
 class ProveedoresService {
   final FirebaseFirestore _db;
 
@@ -44,6 +45,7 @@ class ProveedoresService {
     final codigo = campos['codigo'] as String;
     final reserva = _reserva(codigo);
     await _verificarCodigoExistente(codigo, proveedor.id);
+    // Guarda el proveedor y reserva el código juntos para evitar reservas duplicadas.
     await _db.runTransaction((transaccion) async {
       if ((await transaccion.get(reserva)).exists) {
         throw StateError('El código del proveedor ya está registrado.');

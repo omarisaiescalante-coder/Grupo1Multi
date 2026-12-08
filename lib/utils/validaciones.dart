@@ -1,5 +1,6 @@
 /// Validaciones para formularios. Devuelven null si el dato es válido
 /// o un mensaje que Flutter puede mostrar debajo del campo.
+/// Comparte las mismas reglas de entrada entre los formularios de la aplicación.
 class Validaciones {
   Validaciones._();
 

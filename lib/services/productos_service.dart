@@ -1,5 +1,6 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Administra el catálogo y protege los productos que tienen historial de inventario.
 class ProductosService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
@@ -115,6 +116,7 @@ class ProductosService {
   }
 
   // Registrar un producto nuevo con stock y costo promedio en 0
+  /// Registra el producto con stock y costo promedio en cero.
   Future<String> crear(Map<String, dynamic> datos) async {
     final campos = _validar(datos);
     await _verificarCategoria(campos['categoriaId'] as String);

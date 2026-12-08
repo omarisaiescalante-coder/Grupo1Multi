@@ -15,6 +15,7 @@ import 'package:flutter/foundation.dart'
 /// );
 /// ```
 class DefaultFirebaseOptions {
+  // Cada plataforma usa su aplicación registrada en el mismo proyecto de Firebase.
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
       return web;

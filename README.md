@@ -101,6 +101,13 @@ El archivo [firebase.json](firebase.json) referencia las [reglas](firestore.rule
 - `lib/widgets/` contiene los componentes reutilizables.
 - `lib/utils/` contiene utilidades de cálculo, validación y formato.
 
+### Configuración de Firestore
+
+- `firebase.json` vincula la configuración de FlutterFire y señala los archivos de reglas e índices que usa Firebase CLI al desplegar.
+- `firestore.rules` define los permisos temporales del repositorio. Permite registrar detalles y movimientos, y limita la actualización de una compra a su anulación. La app usa las reglas publicadas en el proyecto.
+- `firestore.indexes.json` declara índices compuestos para categorías y movimientos. Se habilitan al desplegarlos. El reporte de Kardex por producto filtra por producto en Firestore y aplica el rango de fechas y el orden en Dart.
+- `pubspec.yaml` declara el SDK, las dependencias de Flutter y los paquetes de Firebase.
+
 ## Capturas de pantalla
 
 ### Dashboard

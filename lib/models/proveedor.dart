@@ -1,3 +1,4 @@
+/// Identidad comercial, datos de contacto y estado de un proveedor.
 class Proveedores{
 
 final String id;

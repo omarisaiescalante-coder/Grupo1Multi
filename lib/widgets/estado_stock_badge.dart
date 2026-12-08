@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Etiqueta visual para el estado administrativo y las existencias.
+/// Muestra el estado según la disponibilidad, el stock y el mínimo configurado.
 class EstadoStockBadge extends StatelessWidget {
   const EstadoStockBadge({
     super.key,

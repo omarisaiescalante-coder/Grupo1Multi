@@ -1,3 +1,4 @@
+/// Datos de una categoría y conversión entre un documento de Firestore y Dart.
 class Categioria {
   final String id;
   final String codigo;

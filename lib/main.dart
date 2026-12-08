@@ -4,6 +4,7 @@ import 'firebase_options.dart';
 import 'screens/dashboard_screen.dart';
 
 
+// Inicializa Firebase antes de abrir las pantallas que consultan Firestore.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 

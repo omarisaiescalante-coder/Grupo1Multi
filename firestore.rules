@@ -14,6 +14,7 @@ service cloud.firestore {
         'proveedores', 'codigos_proveedores'];
     }
 
+    // La compra se registra como confirmada y solo puede pasar a anulada.
     match /compras/{id} {
       allow read: if accesoPractica();
       allow create: if accesoPractica() &&
@@ -26,6 +27,7 @@ service cloud.firestore {
           .hasOnly(['estado', 'fechaAnulacion', 'motivoAnulacion']);
     }
 
+    // Las líneas registradas conservan el historial de productos y costos.
     match /detalle_compras/{id} {
       allow read, create: if accesoPractica();
     }

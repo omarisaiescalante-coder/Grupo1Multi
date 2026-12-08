@@ -1,6 +1,7 @@
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+/// Administra las categorías de Firestore y comprueba sus referencias en productos.
 class CategoriaService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 

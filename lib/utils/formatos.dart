@@ -1,4 +1,5 @@
 /// Convierte los datos a texto para mostrarlos en la interfaz.
+/// Los valores numéricos y las fechas se convierten a texto al mostrarse.
 class Formatos {
   Formatos._();
 

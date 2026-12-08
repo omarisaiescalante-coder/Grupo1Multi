@@ -3,6 +3,7 @@ import 'estado_stock_badge.dart';
 
 
 /// Tarjeta reutilizable que muestra los datos de un producto del inventario.
+/// Presenta los datos del producto y delega su estado visual a EstadoStockBadge.
 class ProductoCard extends StatelessWidget {
   const ProductoCard({
     super.key,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Tarjeta para mostrar un indicador del dashboard.
+/// Presenta un indicador del panel con el título, valor e icono que recibe.
 class IndicadorCard extends StatelessWidget {
   const IndicadorCard({
     super.key,
